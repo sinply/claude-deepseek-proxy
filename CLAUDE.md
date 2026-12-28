@@ -31,6 +31,10 @@ Per-provider `map` rewrites the JSON `model` field. Unknown model names pass thr
 
 `GET /<provider>/v1/models` is intercepted and answered with a synthetic Anthropic-format response built from the provider's map keys. This is required because Claude Code's model discovery rejects upstreams that don't return official Claude model IDs.
 
+Auto mode compatibility: the client's server-side safety check is Anthropic-only. The proxy strips `safeguards` from `/v1/messages` bodies, removes auto-mode-only `anthropic-beta` tokens (`dangerous-tool-use-*`, `evaluate-safeguards-*`, `auto-mode-classifier-*`), and answers `POST /<provider>/v1/messages/evaluate_safeguards` locally as `unsupported`. Claude Code then falls back to its built-in safety check, whose classifier requests (same model / `claude-sonnet-5`) travel through normal model rewriting. `scripts/sync-models.cjs` also ensures every synced provider maps `claude-sonnet-5` (the default built-in classifier model) when the configLibrary entry omits it.
+
+Client-side gate: the Claude app only offers Auto mode for compatible official model IDs — Claude 4.6 or newer, and among Haiku only `claude-haiku-5-5`. A session on `claude-haiku-4-5` (or other 4.0–4.5 IDs) shows Auto as disabled; the proxy cannot change that, the model picked in the client has to be a compatible official name.
+
 ### Watchdog (`scripts/proxy-watchdog.ps1`)
 
 Hidden background PowerShell process installed as a logon scheduled task. Polls every 5 seconds:
@@ -62,7 +66,7 @@ DeepSeek sends an incomplete certificate chain. Node.js doesn't do AIA fetching 
 - Do not commit private values, Claude Code config files, local logs, or machine-specific private data.
 - Do not commit anything under `logs/` (it is in `.gitignore`).
 - Do not commit the user's Claude-3p `configLibrary` JSON files.
-- Keep the proxy minimal: forward requests, parse JSON body only to rewrite the `model` field, intercept `/v1/models` synthetically.
+- Keep the proxy minimal: forward requests, parse JSON body to rewrite `model` and drop Anthropic-only auto-mode `safeguards`, strip auto-mode betas, intercept `/v1/models` and `/v1/messages/evaluate_safeguards` synthetically.
 - Preserve Windows PowerShell compatibility for wrapper scripts.
 - Keep Node.js compatibility conservative (the original environment used Node.js 12). Avoid optional chaining, nullish coalescing, and other post-Node-12 syntax in the proxy.
 - Do not reintroduce the legacy `claude-deepseek-v4-*` / `cluade-*` aliases. Only official Claude model names are supported.
@@ -98,4 +102,4 @@ node --check .\src\model-rewrite-proxy.cjs
 git status --short
 ```
 
-Smoke test (any local fake upstream will do): send a POST to `/<provider>/v1/messages` with a body containing `model: "claude-sonnet-4.6"` and confirm the upstream receives the mapped real model name. Also confirm `GET /<provider>/v1/models` returns 200 with a `data` array containing the official Claude model IDs.
+Smoke test (any local fake upstream will do): send a POST to `/<provider>/v1/messages` with a body containing `model: "claude-sonnet-4.6"` and confirm the upstream receives the mapped real model name. Also confirm `GET /<provider>/v1/models` returns 200 with a `data` array containing the official Claude model IDs. For auto mode, POST a body with `safeguards: [{type: "dangerous_tool_use"}]` and an `anthropic-beta: dangerous-tool-use-2026-09-03` header: the upstream must receive neither `safeguards` nor that beta token, and `POST /<provider>/v1/messages/evaluate_safeguards` must return 200 with `status.type: "unsupported"`.

@@ -33,6 +33,36 @@ function readBody(req) {
   });
 }
 
+// Auto mode's server-side safety check is an Anthropic-only feature. Third-party
+// upstreams reject or ignore `safeguards` and the betas that go with it, so drop
+// them and let Claude Code fall back to its built-in safety check.
+var AUTO_MODE_BETA_PREFIXES = [
+  "dangerous-tool-use-",
+  "evaluate-safeguards-",
+  "auto-mode-classifier-",
+];
+
+function stripAutoModeBetas(value) {
+  if (!value) {
+    return value;
+  }
+  var tokens = String(value).split(",");
+  var kept = [];
+  tokens.forEach(function (token) {
+    var trimmed = token.trim();
+    if (!trimmed) {
+      return;
+    }
+    for (var i = 0; i < AUTO_MODE_BETA_PREFIXES.length; i++) {
+      if (trimmed.indexOf(AUTO_MODE_BETA_PREFIXES[i]) === 0) {
+        return;
+      }
+    }
+    kept.push(trimmed);
+  });
+  return kept.join(",");
+}
+
 function rewriteJsonBody(body, contentType, modelMap) {
   if (!body.length || !contentType || contentType.indexOf("application/json") === -1) {
     return { body: body, rewritten: null };
@@ -40,20 +70,28 @@ function rewriteJsonBody(body, contentType, modelMap) {
 
   try {
     const payload = JSON.parse(body.toString("utf8"));
+    const notes = [];
     const original = payload.model;
-    if (!original) {
+    if (original) {
+      const mapped = modelMap[original];
+      if (mapped) {
+        payload.model = mapped;
+        notes.push(original + " -> " + mapped);
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(payload, "safeguards")) {
+      delete payload.safeguards;
+      notes.push("stripped safeguards");
+    }
+
+    if (notes.length === 0) {
       return { body: body, rewritten: null };
     }
 
-    const mapped = modelMap[original];
-    if (!mapped) {
-      return { body: body, rewritten: null };
-    }
-
-    payload.model = mapped;
     return {
       body: Buffer.from(JSON.stringify(payload)),
-      rewritten: original + " -> " + mapped,
+      rewritten: notes.join("; "),
     };
   } catch (_error) {
     return { body: body, rewritten: null };
@@ -114,6 +152,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Auto mode's agent-work review endpoint is Anthropic-only. Answer locally as
+  // "unsupported" so clients fall back to the built-in safety check instead of
+  // hitting a 404/400 from third-party upstreams.
+  if (req.method === "POST" && pathOnly === "/v1/messages/evaluate_safeguards") {
+    await readBody(req);
+    const payload = {
+      safeguard_results: [{ type: "dangerous_tool_use", status: { type: "unsupported" } }],
+    };
+    const body = Buffer.from(JSON.stringify(payload));
+    res.writeHead(200, {
+      "content-type": "application/json",
+      "content-length": body.length,
+    });
+    res.end(body);
+    console.error("[" + providerName + "] POST /v1/messages/evaluate_safeguards -> unsupported");
+    return;
+  }
+
   const upstreamRoot = new URL(
     provider.upstream.endsWith("/") ? provider.upstream : provider.upstream + "/",
   );
@@ -130,6 +186,21 @@ const server = http.createServer(async (req, res) => {
   headers.host = upstreamUrl.host;
   headers["content-length"] = Buffer.byteLength(rewritten.body);
   delete headers["accept-encoding"];
+
+  if (headers["anthropic-beta"]) {
+    headers["anthropic-beta"] = stripAutoModeBetas(headers["anthropic-beta"]);
+    if (!headers["anthropic-beta"]) {
+      delete headers["anthropic-beta"];
+    }
+  }
+
+  // Optional per-provider headers (e.g. a fixed session id some gateways
+  // require). Applied after copying client headers so they always win.
+  if (provider.headers) {
+    Object.keys(provider.headers).forEach(function (name) {
+      headers[name.toLowerCase()] = provider.headers[name];
+    });
+  }
 
   const transport = upstreamUrl.protocol === "https:" ? https : http;
   const upstreamReq = transport.request(

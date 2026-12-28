@@ -4,18 +4,58 @@
     "deepseek": {
       "upstream": "https://api.deepseek.com/anthropic",
       "map": {
+        "claude-sonnet-4.6": "deepseek-v4-flash",
         "claude-opus-4.6": "deepseek-v4-pro",
-        "claude-sonnet-4.6": "deepseek-v4-flash"
+        "claude-sonnet-5": "deepseek-v4-flash"
       }
     },
     "ark": {
       "upstream": "https://ark.cn-beijing.volces.com/api/coding",
       "map": {
-        "claude-opus-4.8": "deepseek-v4-pro",
+        "claude-sonnet-4.6": "kimi-k2.7-code",
+        "claude-opus-4.6": "doubao-seed-2.1-turbo",
+        "claude-opus-4.7": "glm-5.3",
         "claude-sonnet-5": "deepseek-v4-flash",
-        "claude-opus-4.7": "glm-5.2",
-        "claude-opus-4.6": "kimi-k2.7-code",
-        "claude-opus-4.5": "doubao-seed-2.1-turbo"
+        "claude-opus-5": "deepseek-v4-pro"
+      }
+    },
+    "opencode": {
+      "upstream": "https://opencode.ai/inference/go/anthropic",
+      "headers": {
+        "x-opencode-session": "ses_claude_desktop_01"
+      },
+      "map": {
+        "claude-sonnet-5-5": "glm-5.3",
+        "claude-opus-5-5": "kimi-k3.1-pro",
+        "claude-opus-5": "minimax-m4",
+        "claude-sonnet-5": "qwen3.8-max",
+        "claude-opus-4-8": "deepseek-v4-pro",
+        "claude-sonnet-4-6": "glm-5.4",
+        "claude-opus-4-7": "kimi-k3",
+        "claude-sonnet-4-5": "minimax-m3",
+        "claude-haiku-5-5": "claude-haiku-5-5",
+        "claude-opus-4-6": "gpt-6-luna",
+        "claude-sonnet-4": "gemini-4-argon",
+        "claude-opus-4-5": "grok-4.7",
+        "claude-sonnet-4-8": "deepseek-v4.1-flash",
+        "claude-fable-5-2": "qwen4-max",
+        "claude-opus-4-1": "glm-5.3-flash",
+        "claude-haiku-3-5": "minimax-m3.1-flash",
+        "claude-fable-5-1": "qwen3.8-flash",
+        "claude-opus-4": "qwen3.7-plus",
+        "claude-fable-5": "hy4",
+        "claude-opus-4-9": "step-5",
+        "claude-sonnet-4-7": "gpt-5.6-luna",
+        "claude-haiku-4-6": "longcat-2.5",
+        "claude-fable-5-3": "mimo-v2.6-pro",
+        "claude-opus-5-6": "mimo-v2.6-flash",
+        "claude-sonnet-5-6": "hy3",
+        "claude-haiku-5-6": "hy4-flash",
+        "claude-fable-5-4": "muse-spark-1.3-contributor",
+        "claude-opus-5-7": "muse-spark-1.2-contributor",
+        "claude-sonnet-5-7": "iceman-contributor-free",
+        "claude-haiku-5-7": "subq-savant-1.4-free",
+        "claude-fable-5-5": "beam-contributor"
       }
     }
   }

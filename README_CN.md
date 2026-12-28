@@ -166,6 +166,16 @@ Get-Content .\logs\proxy-*.log -Tail 10
 
 `scripts/sync-models.cjs` 按以下优先级解析 configLibrary 路径：`CONFIG_LIBRARY_PATH` 环境变量，其次 `%LOCALAPPDATA%\Claude-3p\configLibrary`。如果未找到，sync 静默退出并保持 `proxy-config.json` 不变。sync 是尽力而为且非致命的——失败时会记录到 `logs/sync-models.log`，代理以当前磁盘上的配置启动。
 
+## Auto 模式
+
+Claude Code 的 Auto 权限模式依赖 Anthropic 的服务端安全检查（`/v1/messages` 请求体里的 `safeguards` 字段和 `anthropic-beta: dangerous-tool-use-*`）。第三方上游不支持这项检查，代理会做兼容处理：
+
+- 转发前删掉请求体里的 `safeguards` 字段，并过滤 `anthropic-beta` 中的 `dangerous-tool-use-*`、`evaluate-safeguards-*`、`auto-mode-classifier-*`。
+- `POST /<provider>/v1/messages/evaluate_safeguards` 由代理本地应答为 `unsupported`，不再透传给上游。
+- Claude Code 随后改用内置安全检查（同模型的分类器请求，默认模型 `claude-sonnet-5`），这些请求照常经过代理的模型重写。`scripts/sync-models.cjs` 会为 configLibrary 里缺少 `claude-sonnet-5` 的 provider 补一条映射（指向该 provider 的 Sonnet 类后端）。
+
+客户端还有模型门槛：只有 Claude 4.6 及更新的官方模型名才能开启 Auto 模式，Haiku 里只有 `claude-haiku-5-5` 可以。若 Code 会话选的是 `claude-haiku-4-5` 等旧 ID，客户端会禁用 Auto 模式（提示需要 Claude 4.6+），代理无法绕过；需要在客户端切换到兼容的模型（如 `claude-sonnet-5-5`、`claude-opus-4-8`、`claude-sonnet-4.6` 等）。
+
 ## TLS 说明
 
 DeepSeek 的服务器发送的证书链不完整。Node.js（与 Windows/.NET 不同）不会通过 AIA 获取缺失的中间证书，因此代理会为上游连接设置 `NODE_TLS_REJECT_UNAUTHORIZED=0`。这只影响本地代理进程对外到上游的 TLS，不影响 Claude Code 到代理的回环连接。

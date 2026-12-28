@@ -290,6 +290,17 @@ claude</code></pre>
     </section>
 
     <section>
+      <h2>Auto Mode</h2>
+      <p>Claude Code's Auto permission mode uses Anthropic's server-side safety check (<code>safeguards</code> in the request body and <code>anthropic-beta: dangerous-tool-use-*</code>). Third-party upstreams don't support it, so the proxy adapts:</p>
+      <ul>
+        <li>Strips <code>safeguards</code> from JSON request bodies and removes <code>dangerous-tool-use-*</code>, <code>evaluate-safeguards-*</code>, and <code>auto-mode-classifier-*</code> tokens from <code>anthropic-beta</code> before forwarding.</li>
+        <li>Answers <code>POST /&lt;provider&gt;/v1/messages/evaluate_safeguards</code> locally as <code>unsupported</code>.</li>
+        <li>Claude Code then falls back to its built-in safety check; its classifier requests go through normal model rewriting. <code>scripts/sync-models.cjs</code> adds a <code>claude-sonnet-5</code> mapping for providers that lack one.</li>
+      </ul>
+      <p><strong>Model gate:</strong> the client only offers Auto mode for Claude 4.6+ official model IDs (among Haiku, only <code>claude-haiku-5-5</code>). Sessions on older IDs such as <code>claude-haiku-4-5</code> show Auto as disabled &mdash; pick a compatible model in the client to enable it.</p>
+    </section>
+
+    <section>
       <h2>Watchdog (auto start/stop)</h2>
       <p>Install the watchdog as a logon scheduled task (one-time):</p>
       <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1</code></pre>

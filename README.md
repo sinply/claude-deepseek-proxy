@@ -166,6 +166,16 @@ Edit `config/proxy-config.json` directly under `providers.<name>.map`, then rest
 
 `scripts/sync-models.cjs` resolves the configLibrary at: `CONFIG_LIBRARY_PATH` env var, else `%LOCALAPPDATA%\Claude-3p\configLibrary`. If not found, sync exits silently and leaves `proxy-config.json` unchanged. The sync is best-effort and non-fatal - on failure it logs to `logs/sync-models.log` and the proxy starts with whatever config is already on disk.
 
+## Auto Mode
+
+Claude Code's Auto permission mode relies on Anthropic's server-side safety check (`safeguards` in the `/v1/messages` body and `anthropic-beta: dangerous-tool-use-*`). Third-party upstreams don't implement it, so the proxy adapts:
+
+- Before forwarding, it strips `safeguards` from JSON bodies and filters `dangerous-tool-use-*`, `evaluate-safeguards-*`, and `auto-mode-classifier-*` tokens out of `anthropic-beta`.
+- `POST /<provider>/v1/messages/evaluate_safeguards` is answered locally as `unsupported` instead of being forwarded.
+- Claude Code then falls back to its built-in safety check (classifier requests through the same model, default `claude-sonnet-5`), which flow through normal model rewriting. `scripts/sync-models.cjs` adds a `claude-sonnet-5` mapping for providers whose configLibrary entry omits it (aliased to that provider's Sonnet-class backend).
+
+There is also a client-side model gate: Auto mode is only offered for Claude 4.6+ official model IDs, and among Haiku only `claude-haiku-5-5`. If the Code session uses an older ID like `claude-haiku-4-5`, the client disables Auto mode ("Requires Claude 4.6 or newer") and the proxy cannot bypass that — switch the client to a compatible model (e.g. `claude-sonnet-5-5`, `claude-opus-4-8`, `claude-sonnet-4.6`).
+
 ## TLS Note
 
 DeepSeek's server sends an incomplete certificate chain. Node.js (unlike Windows/.NET) does not fetch missing intermediate certs via AIA, so the proxy sets `NODE_TLS_REJECT_UNAUTHORIZED=0` for upstream connections. This only affects the local proxy process's outbound TLS to upstreams, not the loopback connection from Claude Code to the proxy.

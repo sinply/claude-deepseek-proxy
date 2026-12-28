@@ -101,6 +101,18 @@ providerNames.forEach((name) => {
       newMap[m.name] = m.labelOverride || m.name;
     }
   });
+  // Auto mode's built-in safety check asks for claude-sonnet-5 by default.
+  // Third-party upstreams only know their own models, so alias it to this
+  // provider's sonnet-class backend when the configLibrary entry omits it.
+  if (!newMap["claude-sonnet-5"]) {
+    const classifierFallback =
+      newMap["claude-sonnet-4.6"] ||
+      newMap["claude-sonnet-4-6"] ||
+      newMap[Object.keys(newMap)[0]];
+    if (classifierFallback) {
+      newMap["claude-sonnet-5"] = classifierFallback;
+    }
+  }
   providers[name].map = newMap;
   changed = true;
   summary.push(name + ": synced " + Object.keys(newMap).length + " models");
