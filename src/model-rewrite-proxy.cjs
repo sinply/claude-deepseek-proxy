@@ -16,13 +16,58 @@ if (!fs.existsSync(configPath)) {
   process.exit(1);
 }
 
-const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-const providers = config.providers || {};
+// Re-read the config whenever the file changes on disk, so model-map updates
+// written by scripts/sync-models.cjs take effect without restarting the proxy.
+// If a reload fails (for example the file is mid-write), keep the last good
+// config and retry on the next request.
+var activeConfig = null;
+var activeProviders = {};
+var activeConfigStamp = null;
+var lastConfigError = "";
 
-if (Object.keys(providers).length === 0) {
-  console.error("No providers defined in " + configPath);
-  process.exit(1);
+function loadProviders() {
+  const stat = fs.statSync(configPath);
+  const mtimeMs = typeof stat.mtimeMs === "number" ? stat.mtimeMs : stat.mtime.getTime();
+  const stamp = mtimeMs + ":" + stat.size;
+  if (activeConfig && stamp === activeConfigStamp) {
+    return activeProviders;
+  }
+
+  const nextConfig = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  const nextProviders = (nextConfig && nextConfig.providers) || {};
+  if (Object.keys(nextProviders).length === 0) {
+    throw new Error("No providers defined in " + configPath);
+  }
+
+  const isReload = activeConfig !== null;
+  activeConfig = nextConfig;
+  activeProviders = nextProviders;
+  activeConfigStamp = stamp;
+  if (isReload) {
+    console.error("Proxy config reloaded: " + Object.keys(nextProviders).join(", "));
+  }
+  return activeProviders;
 }
+
+function getProviders() {
+  try {
+    lastConfigError = "";
+    return loadProviders();
+  } catch (error) {
+    if (!activeConfig) {
+      throw error;
+    }
+    const message = String((error && error.message) || error);
+    if (message !== lastConfigError) {
+      lastConfigError = message;
+      console.error("Proxy config reload failed, keeping previous config: " + message);
+    }
+    return activeProviders;
+  }
+}
+
+// Initial load; invalid config still fails startup as before.
+getProviders();
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -112,6 +157,7 @@ const server = http.createServer(async (req, res) => {
   const providerName = match[1];
   const remaining = match[2] || "/";
 
+  const providers = getProviders();
   const provider = providers[providerName];
   if (!provider) {
     res.writeHead(404, { "content-type": "application/json" });
@@ -234,6 +280,7 @@ server.listen(listenPort, listenHost, () => {
     "Model rewrite proxy listening on http://" + listenHost + ":" + listenPort,
   );
   console.error("Providers:");
+  const providers = getProviders();
   Object.keys(providers).forEach(function (name) {
     console.error("  /" + name + "/ -> " + providers[name].upstream);
   });

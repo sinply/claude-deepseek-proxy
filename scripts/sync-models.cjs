@@ -2,7 +2,8 @@
 // Claude-3p configLibrary is the single source of truth for the claude-name -> backend-model
 // mapping: `inferenceModels[].name` (official Claude ID) -> `labelOverride` (backend model).
 // This script regenerates the `map` for each provider that has a matching configLibrary
-// entry, then the proxy reads the synced config at startup.
+// entry. The proxy re-reads proxy-config.json whenever the file changes on disk, so a
+// sync run takes effect on the next request without restarting the proxy.
 //
 // Non-fatal: if the configLibrary is missing, exit 0 and leave the config untouched - the
 // proxy falls back to whatever is already on disk. Any other error exits non-zero without

@@ -48,6 +48,8 @@ Singleton guard via named mutex (`Global\ClaudeModelRewriteProxyWatchdog`) preve
 
 `config/proxy-config.json` defines providers. Override path with `PROXY_CONFIG_PATH` (set by all PowerShell scripts).
 
+The proxy re-reads `proxy-config.json` whenever its modification time/size changes, so `sync-models.cjs` runs and direct map edits apply on the next request without restarting the proxy. If a reload fails (for example the file is mid-write or invalid JSON), the last good config stays active and the error is logged once; the next request retries.
+
 Optional top-level `nodePath` field (absolute path to `node.exe`) is read by all PowerShell scripts (`scripts/proxy-watchdog.ps1`, `scripts/start-claude-deepseek-proxy.ps1`, `scripts/start-claude.ps1`). If unset or path missing, they fall back to `C:\Program Files\nodejs\node.exe` → `D:\Program Files\nodejs\node.exe` → `node.exe` on `PATH`. Use this when Node.js is installed in a non-standard location instead of editing scripts.
 
 Default mapping:

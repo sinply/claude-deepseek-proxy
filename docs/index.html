@@ -284,7 +284,7 @@ claude</code></pre>
       <p>The model map is <strong>auto-synced</strong> from the Claude-3p <code>configLibrary</code> at proxy startup (by <code>scripts/sync-models.cjs</code>). To add or change a model:</p>
       <ol>
         <li>Edit the provider's Claude-3p <code>configLibrary</code> file &mdash; add an <code>inferenceModels</code> entry with <code>name</code> (official Claude ID) and <code>labelOverride</code> (real backend model).</li>
-        <li>Restart the proxy so the sync runs and the proxy reloads the new config.</li>
+        <li>Run <code>node scripts/sync-models.cjs</code> (or restart the proxy, which runs it automatically). The proxy re-reads <code>proxy-config.json</code> whenever the file changes, so no restart is needed after a sync or a direct edit.</li>
       </ol>
       <p>If you don't use Claude-3p, edit <code>config/proxy-config.json</code> directly &mdash; the sync only touches providers that have a matching configLibrary entry. Override the configLibrary path with <code>CONFIG_LIBRARY_PATH</code> env var (default: <code>%LOCALAPPDATA%\Claude-3p\configLibrary</code>).</p>
     </section>

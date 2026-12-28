@@ -140,7 +140,7 @@ To add a new provider: add an entry under `providers`, then point Claude Code at
 
 ## Adding or Changing Models
 
-The model map in `config/proxy-config.json` is **auto-synced** from the Claude-3p `configLibrary` at proxy startup (by `scripts/sync-models.cjs`). The configLibrary is the single source of truth: each provider's `inferenceModels` entry pairs an official Claude ID (`name`) with the backend model (`labelOverride`), and those pairs are written into the proxy's `map`.
+The model map in `config/proxy-config.json` is **auto-synced** from the Claude-3p `configLibrary` at proxy startup (by `scripts/sync-models.cjs`). The configLibrary is the single source of truth: each provider's `inferenceModels` entry pairs an official Claude ID (`name`) with the backend model (`labelOverride`), and those pairs are written into the proxy's `map`. The proxy re-reads `proxy-config.json` whenever the file changes, so editing a map or running `node scripts/sync-models.cjs` applies on the next request without restarting the proxy.
 
 ### If you use Claude-3p (recommended)
 
