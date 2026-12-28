@@ -140,7 +140,7 @@ Get-Content .\logs\proxy-*.log -Tail 10
 
 ## 如何新增/修改模型映射
 
-`config/proxy-config.json` 中的模型映射会在代理启动时**自动同步**自 Claude-3p 的 `configLibrary`（由 `scripts/sync-models.cjs` 完成）。configLibrary 是唯一的数据源：每个 provider 的 `inferenceModels` 条目将官方 Claude ID（`name`）与后端模型（`labelOverride`）配对，这些配对会被写入代理的 `map`。
+`config/proxy-config.json` 中的模型映射会在代理启动时**自动同步**自 Claude-3p 的 `configLibrary`（由 `scripts/sync-models.cjs` 完成）。configLibrary 是唯一的数据源：每个 provider 的 `inferenceModels` 条目将官方 Claude ID（`name`）与后端模型（`labelOverride`）配对，这些配对会被写入代理的 `map`。代理会在 `proxy-config.json` 文件变化时自动重新读取，因此修改映射或手动运行 `node scripts/sync-models.cjs` 后，下一个请求即生效，无需重启代理。
 
 ### 如果你使用 Claude-3p（推荐）
 
